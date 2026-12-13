@@ -39,6 +39,9 @@ Il est recalculé à chaque appel : aucune clôture à lancer, une correction pa
 ## Appliquer en production
 
 1. **Sauvegarder** : Dashboard Supabase → *Database → Backups*, ou un export SQL.
+   Offre gratuite : coller `sauvegarde/1_copie_avant_paiements.sql` dans le SQL Editor (copie
+   des tables dans un schéma `sauvegarde`, invisible depuis l'API). En cas de problème après la
+   migration paiements : `sauvegarde/2_annuler_paiements.sql`.
 2. `npx supabase@2 db push --linked` (vérifier avant avec `--dry-run`).
 3. Vérifier qu'au moins un admin existe et l'activer si besoin :
    ```sql
