@@ -84,6 +84,26 @@ function statutBadge(statut) {
   return `<span class="badge badge-${esc(statut)}"><i class="fa-solid ${s.icon}"></i> ${esc(s.label)}</span>`;
 }
 
+// ── Paiement ──
+const MODES_PAIEMENT = {
+  especes:    { label: 'Espèces',              court: 'Espèces',  icon: 'fa-money-bill-wave' },
+  momo_perso: { label: 'Mobile money personnel', court: 'MoMo perso', icon: 'fa-mobile-screen' },
+  momo_pay:   { label: 'MoMo Pay entreprise',  court: 'MoMo Pay', icon: 'fa-building-columns' },
+};
+function modeLabel(mode, court = false) {
+  const m = MODES_PAIEMENT[mode];
+  return m ? (court ? m.court : m.label) : 'Mode non précisé';
+}
+// Libellé compact : « Payé · Espèces » ou « Non payé »
+function payTag(c) {
+  if (c.statut_paiement === 'payé') {
+    return `<span class="pay-tag pay-ok" title="Encaissé le ${esc(fmtDate(c.date_encaissement))}">Payé${c.mode_paiement ? ' · ' + esc(modeLabel(c.mode_paiement, true)) : ''}</span>`;
+  }
+  return `<span class="pay-tag pay-du">Non payé</span>`;
+}
+// Une course livrée non payée = de l'argent qu'on nous doit
+function estImpayee(c) { return c.statut === 'livré' && c.statut_paiement !== 'payé'; }
+
 // ══════════════════════════════════════
 // FCSELECT & FLATPICKR UTILITIES
 // ══════════════════════════════════════
@@ -356,6 +376,7 @@ function initUI() {
 const pageTitles = {
   dashboard: 'Tableau de bord',
   commandes: 'Commandes',
+  impayes: 'Impayés',
   depenses: 'Dépenses',
   statistiques: 'Statistiques',
   clients: 'Clients',
@@ -365,6 +386,7 @@ const pageTitles = {
 const pageCTA = {
   dashboard:    { label: 'Nouvelle course', action: () => openNewCommande() },
   commandes:    { label: 'Nouvelle course', action: () => openNewCommande() },
+  impayes:      { label: null },
   depenses:     { label: 'Ajouter dépense', action: () => openNewDepense() },
   statistiques: { label: null },
   clients:      { label: null },
@@ -394,6 +416,7 @@ function navigate(v) {
   S.view = v;
   if (v === 'dashboard')    renderDashboard();
   if (v === 'commandes')    loadCommandes();
+  if (v === 'impayes')      loadImpayes();
   if (v === 'depenses')     { initDepSelectors();  loadDepenses(); }
   if (v === 'statistiques') { initStatSelectors(); loadStats(); }
   if (v === 'clients')      loadClients();
@@ -404,7 +427,8 @@ function navigate(v) {
 // Rafraîchit la vue courante après une écriture
 function refreshCurrentView() {
   if (S.view === 'dashboard') renderDashboard();
-  if (S.view === 'commandes') loadCommandes();
+  if (S.view === 'commandes') { loadCommandes(); fetchImpayes().then(r => majBadgeImpayes(r.data || [])); }
+  if (S.view === 'impayes')   loadImpayes();
   if (S.view === 'depenses')  loadDepenses();
 }
 

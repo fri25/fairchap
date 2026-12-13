@@ -4,8 +4,10 @@
 // agrégations en JS → la lenteur venait des requêtes, pas de l'hébergement.
 // Maintenant : 2 appels en parallèle, calculés par la base, mis en cache 1 min.
 //
-// Solde de clôture = solde reporté + CA − dépenses de la période.
-// Il devient le solde reporté de la période suivante (cumul = caisse théorique).
+// CA = valeur des courses livrées. Encaissé = argent réellement reçu
+// (courses payées, à leur date d'encaissement).
+// Solde de clôture = solde reporté + encaissé − dépenses de la période.
+// Il devient le solde reporté de la période suivante (cumul = caisse réelle).
 // ══════════════════════════════════════
 
 let statPeriod = 'mois';
@@ -81,13 +83,14 @@ async function loadStats() {
     kpi('fa-scale-balanced', resultat >= 0 ? 'green' : 'red', 'Résultat de la période', fmtFCFA(resultat),
         `CA − dépenses · marge ${marge}%`, resultat >= 0 ? 'kv-green' : 'kv-red'),
     kpi('fa-user', 'blue', 'Part livreurs', fmtFCFA(s.part_livreurs),
-        `${s.revenus ? Math.round(s.part_livreurs / s.revenus * 100) : 0}% du CA`),
+        `${s.revenus ? Math.round(s.part_livreurs / s.revenus * 100) : 0}% du CA · carburant ${fmtFCFA(s.part_carburant)}`),
     kpi('fa-clock-rotate-left', 'yellow', 'Solde reporté', fmtFCFA(s.solde_reporte),
         `Caisse au début · ${statPeriod === 'mois' ? 'clôture du mois précédent' : `clôture ${annee - 1}`}`),
     kpi('fa-wallet', s.solde_cloture >= 0 ? 'green' : 'red', 'Solde de clôture', fmtFCFA(s.solde_cloture),
-        `Reporté + résultat · ${libPeriode}`, s.solde_cloture >= 0 ? 'kv-green' : 'kv-red'),
-    kpi('fa-gas-pump', 'yellow', 'Part carburant', fmtFCFA(s.part_carburant),
-        `Entreprise : ${fmtFCFA(s.part_entreprise)}`),
+        `Reporté + encaissé − dépenses · ${libPeriode}`, s.solde_cloture >= 0 ? 'kv-green' : 'kv-red'),
+    kpi('fa-hand-holding-dollar', 'green', 'Encaissé', fmtFCFA(s.encaisse),
+        `${s.par_mode.map(m => `${modeLabel(m.mode, true)} ${fmtFCFA(m.montant)}`).join(' · ') || 'Aucun encaissement'}<br>` +
+        `<span style="color:var(--warning)">Restait dû en fin de période : ${fmtFCFA(s.impayes)} (${s.nb_impayes} course(s))</span>`),
   ].join('');
 
   // Camemberts
@@ -143,7 +146,7 @@ function _buildEvolChart(d, annee, mois) {
     labels.push(parMois ? MONTHS_SHORT[dt.getMonth()] : dt.getDate());
     revs.push(Number(p.revenus));
     deps.push(Number(p.depenses));
-    caisse += Number(p.revenus) - Number(p.depenses);
+    caisse += Number(p.encaisse) - Number(p.depenses);
     caisses.push(caisse);
   });
 

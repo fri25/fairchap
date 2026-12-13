@@ -1044,3 +1044,40 @@ span.flatpickr-weekday { color: var(--text3) !important; font-size: 12px !import
   .dep-sum-sep { display: none; }
   #toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
 }
+
+/* ════════════════════════════════
+   PAIEMENTS
+   ════════════════════════════════ */
+.pay-tag { display: inline-block; font-size: 11px; font-weight: 500; white-space: nowrap; margin-top: 3px; }
+.pay-ok { color: var(--success); }
+.pay-du { color: var(--warning); }
+.pay-du::before { content: '●'; font-size: 8px; margin-right: 4px; vertical-align: 1px; }
+
+.nav-item .nav-badge.nav-badge-warn { color: var(--warning); font-weight: 600; }
+
+/* Choix du mode : 3 gros boutons, un clic = encaissé */
+.pay-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pay-mode {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 14px 8px; border: 1px solid var(--border); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; text-align: center; transition: border-color var(--t), background var(--t);
+}
+.pay-mode i { font-size: 18px; color: var(--blue); }
+.pay-mode:hover, .pay-mode:focus-visible { border-color: var(--blue); background: var(--blue-pale); outline: none; }
+.pay-mode:disabled { opacity: .5; cursor: wait; }
+.pay-recap { background: var(--sunken); border: 1px solid var(--border2); border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13px; color: var(--text2); }
+.pay-recap strong { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Page Impayés : une ligne par client, ses courses en dessous */
+.imp-client { cursor: pointer; }
+.imp-client td:first-child i { color: var(--text3); width: 14px; transition: transform var(--t); }
+.imp-client.open td:first-child i { transform: rotate(90deg); }
+.imp-course td { background: var(--sunken); font-size: 13px; }
+.imp-course td:first-child { padding-left: 38px; }
+.imp-age-old { color: var(--red); font-weight: 500; }
+
+@media (max-width: 560px) {
+  .pay-modes { grid-template-columns: 1fr; }
+  .pay-mode { flex-direction: row; justify-content: flex-start; padding: 12px 14px; }
+}

@@ -57,6 +57,8 @@ async function updateRapportPreview() {
         ${tile("Chiffre d'affaires", fmtFCFA(s.revenus), 'var(--success)')}
         ${tile('Dépenses', fmtFCFA(s.depenses), 'var(--red)')}
         ${tile('Résultat', fmtFCFA(resultat), resultat >= 0 ? 'var(--success)' : 'var(--red)')}
+        ${tile('Encaissé', fmtFCFA(s.encaisse), 'var(--success)')}
+        ${tile('Impayés fin de période', fmtFCFA(s.impayes), 'var(--warning)')}
         ${tile('Solde reporté', fmtFCFA(s.solde_reporte), 'var(--text2)')}
         ${tile('Solde de clôture', fmtFCFA(s.solde_cloture), s.solde_cloture >= 0 ? 'var(--success)' : 'var(--red)')}
       </div>
@@ -109,10 +111,10 @@ function buildRapportHTML(d) {
   // Tableau mois par mois (annuel) avec caisse cumulée
   let caisse = Number(s.solde_reporte);
   const lignesMois = serie.map(m => {
-    const r = Number(m.revenus), dp = Number(m.depenses);
-    caisse += r - dp;
+    const r = Number(m.revenus), dp = Number(m.depenses), en = Number(m.encaisse);
+    caisse += en - dp;
     return `<tr><td>${MONTHS_FR[parseDate(m.periode).getMonth()]}</td><td class="pos">${fmtFCFA(r)}</td>
-      <td class="neg">${fmtFCFA(dp)}</td><td class="${cls(r - dp)}">${fmtFCFA(r - dp)}</td><td class="${cls(caisse)}">${fmtFCFA(caisse)}</td></tr>`;
+      <td class="neg">${fmtFCFA(dp)}</td><td class="${cls(r - dp)}">${fmtFCFA(r - dp)}</td><td>${fmtFCFA(en)}</td><td class="${cls(caisse)}">${fmtFCFA(caisse)}</td></tr>`;
   }).join('');
 
   // Livreurs : actifs + ceux qui ont roulé sur la période
@@ -176,20 +178,26 @@ ${d.inclResume ? `
     <div class="kpi"><div class="kpi-l">Résultat</div><div class="kpi-v ${cls(resultat)}">${fmtFCFA(resultat)}</div></div>
   </div>
   <div class="kpi-row">
+    <div class="kpi"><div class="kpi-l">Encaissé</div><div class="kpi-v pos">${fmtFCFA(s.encaisse)}</div></div>
+    <div class="kpi"><div class="kpi-l">Impayés fin de période</div><div class="kpi-v" style="color:#9a6400">${fmtFCFA(s.impayes)}</div></div>
     <div class="kpi"><div class="kpi-l">Solde reporté</div><div class="kpi-v">${fmtFCFA(s.solde_reporte)}</div></div>
     <div class="kpi"><div class="kpi-l">Solde de clôture</div><div class="kpi-v ${cls(s.solde_cloture)}">${fmtFCFA(s.solde_cloture)}</div></div>
+  </div>
+  <div class="kpi-row">
     <div class="kpi"><div class="kpi-l">Part livreurs</div><div class="kpi-v" style="color:#2021a0">${fmtFCFA(s.part_livreurs)}</div></div>
     <div class="kpi"><div class="kpi-l">Courses annulées</div><div class="kpi-v">${s.courses_annulees}</div></div>
+    ${s.par_mode.map(m => `<div class="kpi"><div class="kpi-l">Encaissé · ${esc(modeLabel(m.mode, true))}</div><div class="kpi-v">${fmtFCFA(m.montant)}</div></div>`).join('')}
   </div>
+  <p style="font-size:10px;color:#5f5f6e;margin-top:4px">Solde de clôture = solde reporté + encaissé − dépenses : la caisse ne compte que l'argent réellement reçu.</p>
 </div>` : ''}
 
 ${d.inclMensuel && serie.length ? `
 <div class="section">
   <div class="section-title">Évolution mois par mois</div>
   <table>
-    <thead><tr><th>Mois</th><th>CA</th><th>Dépenses</th><th>Résultat</th><th>Caisse fin de mois</th></tr></thead>
+    <thead><tr><th>Mois</th><th>CA</th><th>Dépenses</th><th>Résultat</th><th>Encaissé</th><th>Caisse fin de mois</th></tr></thead>
     <tbody>${lignesMois}</tbody>
-    <tfoot><tr><td>Total ${p.annee}</td><td class="pos">${fmtFCFA(s.revenus)}</td><td class="neg">${fmtFCFA(s.depenses)}</td><td class="${cls(resultat)}">${fmtFCFA(resultat)}</td><td class="${cls(s.solde_cloture)}">${fmtFCFA(s.solde_cloture)}</td></tr></tfoot>
+    <tfoot><tr><td>Total ${p.annee}</td><td class="pos">${fmtFCFA(s.revenus)}</td><td class="neg">${fmtFCFA(s.depenses)}</td><td class="${cls(resultat)}">${fmtFCFA(resultat)}</td><td>${fmtFCFA(s.encaisse)}</td><td class="${cls(s.solde_cloture)}">${fmtFCFA(s.solde_cloture)}</td></tr></tfoot>
   </table>
 </div>` : ''}
 

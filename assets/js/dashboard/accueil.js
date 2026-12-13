@@ -18,16 +18,17 @@ async function renderDashboard() {
   const resetBtn = document.getElementById('dash-reset-btn');
   if (resetBtn) resetBtn.style.display = dayStr === isoDate() ? 'none' : '';
 
-  const [jour, mois, serie, recentesRes, chargesRes] = await Promise.all([
+  const [jour, mois, serie, recentesRes, chargesRes, impRes] = await Promise.all([
     rpc('stats_periode', { p_from: dayStr, p_to: dayStr }),
     rpc('stats_periode', { p_from: mFrom,  p_to: mTo }),
     rpc('serie_periode', { p_from: isoDate(addDays(day, -6)), p_to: dayStr }),
     sb.from('commandes')
-      .select('id, nom_client, prix_total, statut, date_course, service_id')
+      .select('id, nom_client, prix_total, statut, date_course, service_id, statut_paiement, mode_paiement, date_encaissement')
       .order('created_at', { ascending: false })
       .limit(6),
     isAdmin ? sb.from('charges_fixes').select('*').eq('actif', true).order('montant_mensuel', { ascending: false })
-            : Promise.resolve({ data: [] })
+            : Promise.resolve({ data: [] }),
+    fetchImpayes() // tous les impayés à ce jour, quelle que soit la date affichée
   ]);
   if (renderId !== dashRenderId || !jour || !mois) return;
 
@@ -38,20 +39,31 @@ async function renderDashboard() {
   document.getElementById('kpi-courses-sub').textContent =
     `${jour.courses_livrees} livrée(s) · ${jour.courses_en_cours + jour.courses_en_attente} en cours`;
   document.getElementById('kpi-rev-day').textContent = fmtFCFA(jour.revenus);
-  document.getElementById('kpi-rev-sub').textContent = 'Courses livrées uniquement';
+  document.getElementById('kpi-rev-sub').textContent = `Courses livrées · encaissé : ${fmtFCFA(jour.encaisse)}`;
+
+  // ── À encaisser (aujourd'hui, toutes dates de course confondues) ──
+  const impayes = impRes.data || [];
+  majBadgeImpayes(impayes);
+  const clientsDus = new Set(impayes.map(cleClient)).size;
+  document.getElementById('kpi-impayes').textContent =
+    fmtFCFA(impayes.reduce((s, c) => s + Number(c.prix_total || 0), 0));
+  document.getElementById('kpi-impayes-sub').textContent = impayes.length
+    ? `${impayes.length} course(s) · ${clientsDus} client(s) → voir`
+    : 'Tout est encaissé';
   document.getElementById('badge-encours').textContent = jour.courses_en_cours + jour.courses_en_attente;
 
   // ── Dépenses du mois ──
   document.getElementById('kpi-dep-month').textContent = fmtFCFA(mois.depenses);
   document.getElementById('kpi-dep-sub').textContent = `${mois.nb_depenses} dépense(s) en ${nomMois}`;
 
-  // ── Admin : caisse (solde cumulé) — Opérateur : ses courses du mois ──
+  // ── Admin : caisse (argent réellement reçu, cumulé) — Opérateur : ses courses du mois ──
   if (isAdmin) {
-    const resultat = mois.revenus - mois.depenses;
+    const flux = mois.encaisse - mois.depenses;
     document.getElementById('kpi-solde').textContent = fmtFCFA(mois.solde_cloture);
     const soldeEl = document.getElementById('kpi-solde-sub');
-    soldeEl.textContent = `Résultat de ${nomMois} : ${resultat >= 0 ? '+' : ''}${fmtFCFA(resultat)}`;
-    soldeEl.className = 'kpi-sub ' + (resultat >= 0 ? 'pos' : 'neg');
+    soldeEl.textContent = `${nomMois} : encaissé ${fmtFCFA(mois.encaisse)} − dépenses = ${flux >= 0 ? '+' : ''}${fmtFCFA(flux)}`;
+    soldeEl.title = 'La caisse ne compte que les courses payées, à leur date d\'encaissement';
+    soldeEl.className = 'kpi-sub ' + (flux >= 0 ? 'pos' : 'neg');
     const reportEl = document.getElementById('kpi-report-sub');
     reportEl.style.display = 'block';
     reportEl.textContent = `Reporté du mois précédent : ${fmtFCFA(mois.solde_reporte)}`;
@@ -93,7 +105,7 @@ async function renderDashboard() {
       <tr>
         <td>${c.nom_client ? esc(c.nom_client) : '<span class="td-muted">—</span>'}</td>
         <td class="td-muted">${esc(servicesMap[c.service_id] || '—')}</td>
-        <td class="td-mono">${fmtFCFA(c.prix_total)}</td>
+        <td class="td-mono">${fmtFCFA(c.prix_total)}<div>${c.statut === 'annulé' ? '' : payTag(c)}</div></td>
         <td>${statutBadge(c.statut)}</td>
       </tr>`).join('')
     : `<tr><td colspan="4"><div class="empty"><i class="fa-solid fa-motorcycle"></i><p>Aucune course enregistrée</p></div></td></tr>`;

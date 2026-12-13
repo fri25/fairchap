@@ -45,6 +45,29 @@ function onServiceChange(prefix) {
 }
 
 // ══════════════════════════════════════
+// PAIEMENT DANS LES FORMULAIRES
+// ══════════════════════════════════════
+function onPaiementChange(prefix) {
+  const paye = document.getElementById(`${prefix}-paiement`).value === 'payé';
+  document.getElementById(`${prefix}-mode-wrap`).hidden = !paye;
+}
+function setPaiementForm(prefix, statut, mode) {
+  fcSet(`${prefix}-paiement`, statut || 'non_payé');
+  fcSet(`${prefix}-mode`, mode || '');
+  onPaiementChange(prefix);
+}
+// Lit le bloc paiement ; null si « Payé » sans mode alors qu'il en faut un
+function readPaiementForm(prefix, modeFacultatif = false) {
+  const statut = document.getElementById(`${prefix}-paiement`).value || 'non_payé';
+  const mode   = statut === 'payé' ? (document.getElementById(`${prefix}-mode`).value || null) : null;
+  if (statut === 'payé' && !mode && !modeFacultatif) {
+    toast('Course payée : choisissez le mode de paiement', 'error');
+    return null;
+  }
+  return { statut, mode };
+}
+
+// ══════════════════════════════════════
 // FORMULAIRES DE COURSE : autocomplétion
 // ══════════════════════════════════════
 function initCommandeForms() {
@@ -77,6 +100,7 @@ function openNewCommande(prefill = {}) {
   document.getElementById('c-tel').value    = prefill.tel || '';
   fcSet('c-service', '');
   fcSet('c-statut', 'en_cours');
+  setPaiementForm('c', 'non_payé');
   const now = new Date();
   fpSet('c-date', isoDate(now));
   fpSet('c-heure', now.toTimeString().slice(0, 5));
@@ -95,6 +119,8 @@ async function saveCommande() {
   if (!montant || !depart || !arrivee || !livIds.length) {
     toast('Champs obligatoires : départ, arrivée, montant et au moins un livreur', 'error'); return;
   }
+  const pay = readPaiementForm('c');
+  if (!pay) return;
   const btn = document.getElementById('c-save-btn');
   btn.disabled = true;
   const cmd = await rpc('creer_commande', {
@@ -109,6 +135,8 @@ async function saveCommande() {
     p_heure_debut:      document.getElementById('c-heure').value || null,
     p_observations:     document.getElementById('c-obs').value.trim() || null,
     p_statut:           document.getElementById('c-statut').value || 'en_cours',
+    p_statut_paiement:  pay.statut,
+    p_mode_paiement:    pay.mode,
     p_livreur_ids:      livIds
   });
   btn.disabled = false;
@@ -138,6 +166,7 @@ async function loadCommandes() {
       id, date_course, heure_debut, nom_client, telephone_client,
       service_id, adresse_depart, adresse_arrivee, zone,
       prix_total, statut, observations, created_at, cree_par,
+      statut_paiement, mode_paiement, date_encaissement,
       commandes_livreurs(livreur_id)
     `)
     .order('date_course', { ascending: false })
@@ -194,7 +223,7 @@ function closePanelOutside(e) {
 function updateFilterBadge() {
   const badge = document.getElementById('cmd-filter-badge');
   if (!badge) return;
-  const count = ['cmd-filter-statut', 'cmd-filter-livreur', 'cmd-filter-service', 'cmd-filter-date-from', 'cmd-filter-date-to']
+  const count = ['cmd-filter-statut', 'cmd-filter-paiement', 'cmd-filter-livreur', 'cmd-filter-service', 'cmd-filter-date-from', 'cmd-filter-date-to']
     .filter(id => (document.getElementById(id)?.value || '') !== '').length;
   badge.textContent = count;
   badge.style.display = count > 0 ? 'inline-flex' : 'none';
@@ -210,12 +239,15 @@ function renderCmdStats() {
   document.getElementById('cstat-annulees').textContent = by('annulé');
   document.getElementById('cstat-revenus').textContent  =
     fmtFCFA(list.filter(c => c.statut === 'livré').reduce((s, c) => s + Number(c.prix_total || 0), 0));
+  document.getElementById('cstat-impayes').textContent  =
+    fmtFCFA(list.filter(estImpayee).reduce((s, c) => s + Number(c.prix_total || 0), 0));
 }
 
 // ── Filtres ──
 function filterCommandes(resetPage = true) {
   const q        = norm(document.getElementById('cmd-search')?.value);
   const statut   = document.getElementById('cmd-filter-statut')?.value || '';
+  const paiement = document.getElementById('cmd-filter-paiement')?.value || '';
   const livId    = document.getElementById('cmd-filter-livreur')?.value || '';
   const svcId    = document.getElementById('cmd-filter-service')?.value || '';
   const dateFrom = document.getElementById('cmd-filter-date-from')?.value || '';
@@ -223,6 +255,7 @@ function filterCommandes(resetPage = true) {
 
   filteredCmds = allCommandes.filter(c => {
     if (statut && c.statut !== statut) return false;
+    if (paiement && c.statut_paiement !== paiement) return false;
     if (svcId  && c.service_id !== svcId) return false;
     if (dateFrom && c.date_course < dateFrom) return false;
     if (dateTo   && c.date_course > dateTo)   return false;
@@ -293,7 +326,7 @@ function renderCmdTable() {
         ${c.zone ? `<div class="td-muted" style="font-size:11px;margin-top:3px"><i class="fa-solid fa-location-dot" style="color:var(--blue);margin-right:3px"></i>${esc(c.zone)}</div>` : ''}
       </td>
       <td style="font-size:12px;font-weight:500">${esc(livreursNoms(c) || '—')}</td>
-      <td class="td-mono" style="color:var(--blue)">${fmtFCFA(c.prix_total)}</td>
+      <td class="td-mono" style="color:var(--blue)">${fmtFCFA(c.prix_total)}<div>${c.statut === 'annulé' ? '' : payTag(c)}</div></td>
       <td>${statutBadge(c.statut)}</td>
       <td>
         <div class="row-actions">
@@ -301,6 +334,8 @@ function renderCmdTable() {
           <button class="header-btn btn-ghost btn-icon btn-sm" onclick="openEdit('${id}')" title="Modifier"><i class="fa-solid fa-pen"></i></button>
           ${c.statut === 'en_cours' || c.statut === 'en_attente' ? `
           <button class="header-btn btn-sm btn-success-soft" onclick="marquerLivre('${id}')" title="Marquer livrée"><i class="fa-solid fa-check"></i></button>` : ''}
+          ${c.statut !== 'annulé' && c.statut_paiement !== 'payé' ? `
+          <button class="header-btn btn-sm btn-info-soft" onclick="ouvrirPaiement(['${id}'])" title="Encaisser"><i class="fa-solid fa-hand-holding-dollar"></i></button>` : ''}
         </div>
       </td>
     </tr>`;
@@ -330,7 +365,7 @@ function truncate(str, n) { return str && str.length > n ? str.slice(0, n) + '�
 
 function resetFilters() {
   document.getElementById('cmd-search').value = '';
-  ['cmd-filter-statut', 'cmd-filter-livreur', 'cmd-filter-service'].forEach(id => fcSet(id, ''));
+  ['cmd-filter-statut', 'cmd-filter-paiement', 'cmd-filter-livreur', 'cmd-filter-service'].forEach(id => fcSet(id, ''));
   fpSet('cmd-filter-date-from', '');
   fpSet('cmd-filter-date-to', '');
   updateFilterBadge();
@@ -350,6 +385,10 @@ async function openDetail(id) {
   document.getElementById('det-zone').textContent    = cmd.zone || '—';
   document.getElementById('det-depart').textContent  = cmd.adresse_depart || '—';
   document.getElementById('det-arrivee').textContent = cmd.adresse_arrivee || '—';
+  document.getElementById('det-paiement').textContent = cmd.statut_paiement === 'payé'
+    ? `Payé · ${modeLabel(cmd.mode_paiement)}` : 'Non payé';
+  document.getElementById('det-paiement').style.color = cmd.statut_paiement === 'payé' ? 'var(--success)' : 'var(--warning)';
+  document.getElementById('det-encaissement').textContent = fmtDate(cmd.date_encaissement);
   document.getElementById('detail-id-display').textContent = `ID : ${id.slice(0,8).toUpperCase()}`;
 
   const obs = document.getElementById('det-obs-wrap');
@@ -364,13 +403,16 @@ async function openDetail(id) {
 
   // Actions rapides
   const acts = document.getElementById('detail-actions-rapides');
+  const safeId = esc(id);
   acts.innerHTML = '';
   if (cmd.statut === 'en_cours' || cmd.statut === 'en_attente') {
-    const safeId = esc(id);
     acts.innerHTML = `
       ${cmd.statut === 'en_attente' ? `<button class="header-btn btn-sm btn-info-soft" onclick="changerStatut('${safeId}','en_cours');closeModal('m-detail')"><i class="fa-solid fa-person-biking"></i> Démarrer</button>` : ''}
       <button class="header-btn btn-sm btn-success-soft" onclick="marquerLivre('${safeId}');closeModal('m-detail')"><i class="fa-solid fa-check"></i> Marquer livrée</button>
       <button class="header-btn btn-sm btn-danger-soft" onclick="changerStatut('${safeId}','annulé');closeModal('m-detail')"><i class="fa-solid fa-xmark"></i> Annuler</button>`;
+  }
+  if (cmd.statut !== 'annulé' && cmd.statut_paiement !== 'payé') {
+    acts.innerHTML += `<button class="header-btn btn-sm btn-info-soft" onclick="closeModal('m-detail');ouvrirPaiement(['${safeId}'])"><i class="fa-solid fa-hand-holding-dollar"></i> Encaisser</button>`;
   }
 
   ['det-part-l','det-part-c','det-part-e','det-pct-l','det-pct-c','det-pct-e']
@@ -416,6 +458,7 @@ function openEdit(id) {
   fpSet('edit-date', cmd.date_course || '');
   fpSet('edit-heure', cmd.heure_debut ? cmd.heure_debut.slice(0, 5) : '');
   fcSet('edit-statut', cmd.statut || 'en_cours');
+  setPaiementForm('edit', cmd.statut_paiement, cmd.mode_paiement);
   // Service inactif : on l'ajoute temporairement pour ne pas le perdre
   const svcSel = document.getElementById('edit-service');
   if (cmd.service_id && !services.some(s => s.id === cmd.service_id)) {
@@ -437,6 +480,10 @@ async function updateCommande() {
   if (!montant || !depart || !arrivee || !livIds.length) {
     toast('Champs obligatoires : départ, arrivée, montant et au moins un livreur', 'error'); return;
   }
+  // Une course déjà payée sans mode (reprise de l'historique) reste modifiable
+  const avant = allCommandes.find(c => c.id === id);
+  const pay = readPaiementForm('edit', avant?.statut_paiement === 'payé');
+  if (!pay) return;
 
   const cmd = await rpc('modifier_commande', {
     p_id:               id,
@@ -451,6 +498,8 @@ async function updateCommande() {
     p_heure_debut:      document.getElementById('edit-heure').value || null,
     p_statut:           document.getElementById('edit-statut').value,
     p_observations:     document.getElementById('edit-obs').value.trim() || null,
+    p_statut_paiement:  pay.statut,
+    p_mode_paiement:    pay.mode,
     p_livreur_ids:      livIds
   });
   if (!cmd) return;
