@@ -36,12 +36,57 @@ function updateEditRepartition() {
     document.getElementById('edit-service').value);
 }
 
-// Choisir un service pré-remplit le montant avec son prix de base (si vide)
+// Choisir un service pré-remplit le montant avec son prix de base
+// (si le montant est vide ou a lui-même été proposé automatiquement)
 function onServiceChange(prefix) {
   const svc = allServices.find(s => s.id === document.getElementById(`${prefix}-service`).value);
   const m = document.getElementById(`${prefix}-montant`);
-  if (svc && !m.value && +svc.prix_base > 0) m.value = svc.prix_base;
+  if (svc && +svc.prix_base > 0 && (!m.value || m.dataset.auto === 'service')) {
+    m.value = svc.prix_base;
+    m.dataset.auto = 'service';
+  }
   prefix === 'c' ? updateRepartition() : updateEditRepartition();
+}
+
+// ══════════════════════════════════════
+// MONTANT HABITUEL DU TRAJET (nouvelle course)
+// Dès que départ et arrivée sont remplis, la base renvoie le prix le
+// plus fréquent pour ce trajet. Il remplace un montant vide ou proposé
+// automatiquement, jamais un montant tapé à la main.
+// ══════════════════════════════════════
+let tarifSeq = 0;
+function setTarifHint(txt) {
+  const h = document.getElementById('c-montant-hint');
+  h.textContent = txt || '';
+  h.hidden = !txt;
+}
+async function proposerTarif() {
+  const m = document.getElementById('c-montant');
+  const depart  = document.getElementById('c-depart').value.trim();
+  const arrivee = document.getElementById('c-arrivee').value.trim();
+  const seq = ++tarifSeq;
+  if (!depart || !arrivee) { setTarifHint(''); return; }
+  // Appel silencieux : une suggestion indisponible ne doit pas gêner la saisie
+  const { data: t, error } = await sb.rpc('tarif_habituel', { p_depart: depart, p_arrivee: arrivee });
+  if (seq !== tarifSeq) return; // une saisie plus récente a pris le relais
+  if (error || !t?.prix) {
+    setTarifHint('');
+    // Montant d'un autre trajet proposé juste avant : on revient au prix du service
+    if (m.dataset.auto === 'trajet') { m.value = ''; delete m.dataset.auto; onServiceChange('c'); }
+    return;
+  }
+  if (!m.value || m.dataset.auto) {
+    m.value = t.prix;
+    m.dataset.auto = 'trajet';
+    updateRepartition();
+  }
+  setTarifHint(t.total > t.n
+    ? `Montant habituel de ce trajet : ${fmtFCFA(t.prix)} (${t.n} course${t.n > 1 ? 's' : ''} sur ${t.total})`
+    : `Montant habituel de ce trajet : ${fmtFCFA(t.prix)} (${t.n} course${t.n > 1 ? 's' : ''})`);
+}
+function onMontantInput() {
+  delete document.getElementById('c-montant').dataset.auto;
+  updateRepartition();
 }
 
 // ══════════════════════════════════════
@@ -87,31 +132,80 @@ function initCommandeForms() {
     attachAutocomplete(document.getElementById(`${p}-arrivee`), { source: lieux });
     attachAutocomplete(document.getElementById(`${p}-zone`),    { source: zones });
   });
+  ['c-depart', 'c-arrivee'].forEach(id =>
+    document.getElementById(id).addEventListener('change', proposerTarif));
 }
 
 // ══════════════════════════════════════
 // NOUVELLE COURSE
 // ══════════════════════════════════════
+// Date, livreur(s) et service de la dernière course enregistrée :
+// repris pour la suivante (saisie de plusieurs courses d'affilée).
+let derniereSaisie = null;
+
+function serviceParDefaut() {
+  const id = parametres.service_defaut_id;
+  return id && services.some(s => s.id === id) ? id : '';
+}
+
+// prefill : { nom, tel, service_id, depart, arrivee, zone, montant, obs, livreur_ids, copie }
 function openNewCommande(prefill = {}) {
-  ['c-client', 'c-tel', 'c-depart', 'c-arrivee', 'c-zone', 'c-montant', 'c-obs'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
-  document.getElementById('c-client').value = prefill.nom || '';
-  document.getElementById('c-tel').value    = prefill.tel || '';
-  fcSet('c-service', '');
+  const garde = derniereSaisie || {};
+  const champs = { 'c-client': prefill.nom, 'c-tel': prefill.tel, 'c-depart': prefill.depart,
+    'c-arrivee': prefill.arrivee, 'c-zone': prefill.zone, 'c-montant': prefill.montant, 'c-obs': prefill.obs };
+  Object.entries(champs).forEach(([id, v]) => { document.getElementById(id).value = v ?? ''; });
+  delete document.getElementById('c-montant').dataset.auto;
+  setTarifHint('');
+
+  fcSet('c-service', prefill.service_id ?? garde.service_id ?? serviceParDefaut());
   fcSet('c-statut', 'en_cours');
   setPaiementForm('c', 'non_payé');
   const now = new Date();
-  fpSet('c-date', isoDate(now));
+  fpSet('c-date', garde.date || isoDate(now));
   fpSet('c-heure', now.toTimeString().slice(0, 5));
-  // Un seul livreur actif : pré-sélectionné
-  renderLivreurPicker('c-livreurs', livreurs.length === 1 ? [livreurs[0].id] : []);
+  // Livreurs : ceux de la course copiée, sinon de la précédente, sinon l'unique actif
+  const actifs = new Set(livreurs.map(l => l.id));
+  const livIds = (prefill.livreur_ids || garde.livreur_ids || []).filter(id => actifs.has(id));
+  renderLivreurPicker('c-livreurs', livIds.length ? livIds : (livreurs.length === 1 ? [livreurs[0].id] : []));
+
+  document.getElementById('c-titre').textContent = prefill.copie ? 'Nouvelle course (copie)' : 'Nouvelle course';
+  document.getElementById('c-garde').hidden = !derniereSaisie || !!prefill.copie;
+
+  if (!prefill.montant) onServiceChange('c'); // prix de base du service proposé
   updateRepartition();
   openModal('m-commande');
-  setTimeout(() => document.getElementById(prefill.nom ? 'c-depart' : 'c-client').focus(), 50);
+  const focus = prefill.copie ? 'c-montant' : (prefill.nom ? 'c-depart' : 'c-client');
+  setTimeout(() => document.getElementById(focus).focus(), 50);
+  if (prefill.copie) proposerTarif();
 }
 
-async function saveCommande() {
+// Oublie la date, le livreur et le service repris de la course précédente
+function oublierSaisie() {
+  derniereSaisie = null;
+  fpSet('c-date', isoDate());
+  fcSet('c-service', serviceParDefaut());
+  renderLivreurPicker('c-livreurs', livreurs.length === 1 ? [livreurs[0].id] : []);
+  document.getElementById('c-garde').hidden = true;
+  onServiceChange('c');
+}
+
+// Recopie une course dans le formulaire « Nouvelle course »
+// (paiement remis à « Non payé », date du jour ou celle en cours de saisie)
+function dupliquerCommande(id) {
+  const c = allCommandes.find(x => x.id === id);
+  if (!c) return;
+  closeModal('m-detail');
+  openNewCommande({
+    copie: true,
+    nom: c.nom_client, tel: c.telephone_client, service_id: c.service_id || '',
+    depart: c.adresse_depart, arrivee: c.adresse_arrivee, zone: c.zone,
+    montant: c.prix_total, obs: c.observations,
+    livreur_ids: (c.commandes_livreurs || []).map(cl => cl.livreur_id)
+  });
+}
+
+// enchainer : garde le formulaire ouvert pour saisir la course suivante
+async function saveCommande(enchainer = false) {
   const montant = parseFloat(document.getElementById('c-montant').value) || 0;
   const depart  = document.getElementById('c-depart').value.trim();
   const arrivee = document.getElementById('c-arrivee').value.trim();
@@ -121,17 +215,19 @@ async function saveCommande() {
   }
   const pay = readPaiementForm('c');
   if (!pay) return;
-  const btn = document.getElementById('c-save-btn');
-  btn.disabled = true;
+  const btns = document.querySelectorAll('#m-commande .mfoot .btn-primary');
+  btns.forEach(b => { b.disabled = true; });
+  const dateCourse = document.getElementById('c-date').value || null;
+  const serviceId  = document.getElementById('c-service').value || null;
   const cmd = await rpc('creer_commande', {
     p_nom_client:       document.getElementById('c-client').value.trim() || null,
     p_telephone_client: document.getElementById('c-tel').value.trim() || null,
-    p_service_id:       document.getElementById('c-service').value || null,
+    p_service_id:       serviceId,
     p_adresse_depart:   depart,
     p_adresse_arrivee:  arrivee,
     p_zone:             document.getElementById('c-zone').value.trim() || null,
     p_prix_total:       montant,
-    p_date_course:      document.getElementById('c-date').value || null,
+    p_date_course:      dateCourse,
     p_heure_debut:      document.getElementById('c-heure').value || null,
     p_observations:     document.getElementById('c-obs').value.trim() || null,
     p_statut:           document.getElementById('c-statut').value || 'en_cours',
@@ -139,12 +235,18 @@ async function saveCommande() {
     p_mode_paiement:    pay.mode,
     p_livreur_ids:      livIds
   });
-  btn.disabled = false;
+  btns.forEach(b => { b.disabled = false; });
   if (!cmd) return;
 
+  derniereSaisie = { date: dateCourse, service_id: serviceId || '', livreur_ids: livIds };
   rememberSuggestions(cmd);
-  closeModal('m-commande');
-  toast('Course enregistrée ✓');
+  if (enchainer) {
+    openNewCommande();
+    toast('Course enregistrée ✓ — saisissez la suivante');
+  } else {
+    closeModal('m-commande');
+    toast('Course enregistrée ✓');
+  }
   refreshCurrentView();
 }
 
@@ -332,6 +434,7 @@ function renderCmdTable() {
         <div class="row-actions">
           <button class="header-btn btn-ghost btn-icon btn-sm" onclick="openDetail('${id}')" title="Voir détail"><i class="fa-solid fa-eye"></i></button>
           <button class="header-btn btn-ghost btn-icon btn-sm" onclick="openEdit('${id}')" title="Modifier"><i class="fa-solid fa-pen"></i></button>
+          <button class="header-btn btn-ghost btn-icon btn-sm" onclick="dupliquerCommande('${id}')" title="Dupliquer"><i class="fa-solid fa-copy"></i></button>
           ${c.statut === 'en_cours' || c.statut === 'en_attente' ? `
           <button class="header-btn btn-sm btn-success-soft" onclick="marquerLivre('${id}')" title="Marquer livrée"><i class="fa-solid fa-check"></i></button>` : ''}
           ${c.statut !== 'annulé' && c.statut_paiement !== 'payé' ? `

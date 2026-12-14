@@ -12,6 +12,8 @@
 | `…020003_rpc.sql` | `creer_commande`, `modifier_commande`, `stats_periode`, `serie_periode`, `clients_stats` |
 | `…020004_acces_operateurs.sql` | cloisonnement : chaque opérateur ne voit que ses courses et dépenses ; `suggestions_saisie` (autocomplétion) |
 | `…020005_ca_livreur_partage.sql` | CA d'une course à plusieurs livreurs divisé entre eux (somme des CA livreurs = CA réel) |
+| `20261211000000_paiements.sql` | statut payé / non payé, mode et date d'encaissement ; caisse sur l'encaissé ; `marquer_paye` |
+| `20261214000000_saisie_import.sql` | service par défaut (`parametres.service_defaut_id`), `tarif_habituel` (montant habituel d'un trajet), `doublons_import` et `importer_commandes` (import CSV groupé, tout ou rien) |
 
 Les migrations sont idempotentes : elles peuvent être rejouées sans erreur.
 
@@ -42,6 +44,7 @@ Il est recalculé à chaque appel : aucune clôture à lancer, une correction pa
    Offre gratuite : coller `sauvegarde/1_copie_avant_paiements.sql` dans le SQL Editor (copie
    des tables dans un schéma `sauvegarde`, invisible depuis l'API). En cas de problème après la
    migration paiements : `sauvegarde/2_annuler_paiements.sql`.
+   Migration saisie / import (ajouts seulement) : `sauvegarde/3_annuler_saisie_import.sql`.
 2. `npx supabase@2 db push --linked` (vérifier avant avec `--dry-run`).
 3. Vérifier qu'au moins un admin existe et l'activer si besoin :
    ```sql

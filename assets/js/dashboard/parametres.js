@@ -161,6 +161,12 @@ async function deleteLivreur() {
 // ── Services CRUD ──
 async function refreshParamServices() {
   await loadServices();
+  const def = document.getElementById('p-service-defaut');
+  if (def) {
+    def.innerHTML = '<option value="">Aucun</option>' +
+      services.map(s => `<option value="${esc(s.id)}">${esc(s.nom_service)}</option>`).join('');
+    fcSet('p-service-defaut', serviceParDefaut());
+  }
   const el = document.getElementById('p-services-list');
   if (!el) return;
   if (!allServices.length) {
@@ -179,6 +185,20 @@ async function refreshParamServices() {
         <button class="header-btn btn-ghost btn-icon btn-sm" onclick="openEditService('${esc(s.id)}')" title="Modifier"><i class="fa-solid fa-pen"></i></button>
       </div>
     </li>`).join('');
+}
+
+// Service proposé d'office dans « Nouvelle course » et à l'import CSV
+async function saveServiceDefaut() {
+  const id = document.getElementById('p-service-defaut').value || null;
+  const { data, error } = await sb.from('parametres')
+    .update({ service_defaut_id: id }).eq('id', 1).select().maybeSingle();
+  if (error || !data) {
+    toast('Erreur sauvegarde : ' + (error?.message || 'droits insuffisants'), 'error');
+    fcSet('p-service-defaut', serviceParDefaut());
+    return;
+  }
+  parametres = data;
+  toast(id ? 'Service par défaut enregistré ✓' : 'Plus de service par défaut');
 }
 
 function openNewService() {
