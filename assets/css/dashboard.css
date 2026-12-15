@@ -1145,3 +1145,63 @@ span.flatpickr-weekday { color: var(--text3) !important; font-size: 12px !import
 .imp-etat.off { color: var(--text3); }
 .imp-warn { font-size: 11px; color: var(--text3); margin-top: 2px; }
 .mfoot[hidden] { display: none; }
+
+/* ════════════════════════════════
+   ASSISTANT IA
+   ════════════════════════════════ */
+.ia-card { display: flex; flex-direction: column; height: calc(100vh - 190px); min-height: 460px; }
+.ia-head { flex-wrap: wrap; gap: 10px; }
+.ia-actions { flex-wrap: wrap; }
+.ia-actions label { font-size: 12px; }
+.ia-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; background: var(--sunken); }
+.ia-accueil { margin: auto; max-width: 560px; text-align: center; font-size: 14px; color: var(--text2); }
+.ia-accueil p { margin: 4px 0; }
+.ia-accueil-icone { font-size: 26px; color: var(--blue); margin-bottom: 8px; }
+.ia-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.ia-chip {
+  padding: 7px 12px; border: 1px solid var(--border3); border-radius: 999px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ia-chip:hover { border-color: var(--blue); color: var(--blue); }
+.ia-msg { display: flex; flex-direction: column; max-width: 82%; }
+.ia-msg.user { align-self: flex-end; align-items: flex-end; }
+.ia-msg.assistant { align-self: flex-start; }
+.ia-msg.rapport { max-width: 100%; width: 100%; }
+.ia-bulle {
+  padding: 10px 14px; border-radius: var(--rl); font-size: 14px; line-height: 1.55;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); overflow-wrap: anywhere;
+}
+.ia-msg.user .ia-bulle { background: var(--blue); border-color: var(--blue); color: #fff; }
+.ia-msg.erreur .ia-bulle { border-color: rgba(195,22,28,.3); background: var(--red-pale); color: var(--red); }
+.ia-msg.attente .ia-bulle { color: var(--text3); }
+.ia-bulle p { margin: 0 0 8px; } .ia-bulle p:last-child { margin-bottom: 0; }
+.ia-bulle h2, .ia-bulle h3, .ia-bulle h4 { font-size: 15px; margin: 14px 0 6px; color: var(--blue); }
+.ia-bulle h2:first-child, .ia-bulle h3:first-child { margin-top: 0; }
+.ia-bulle ul, .ia-bulle ol { margin: 4px 0 8px; padding-left: 20px; }
+.ia-bulle code { font-family: var(--font-m); font-size: 12px; }
+.ia-table { margin: 6px 0 10px; font-size: 13px; }
+.ia-table th, .ia-table td { padding: 6px 10px !important; border: 1px solid var(--border2); }
+.ia-rapport-titre { font-weight: 600; font-size: 16px; margin-bottom: 10px; }
+.ia-meta { display: flex; gap: 12px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--text3); }
+.ia-meta .link-btn { font-size: 12px; text-decoration: none; }
+.ia-points { display: inline-flex; gap: 3px; margin-right: 4px; }
+.ia-points i { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); animation: iaPoint 1s infinite ease-in-out; }
+.ia-points i:nth-child(2) { animation-delay: .15s; } .ia-points i:nth-child(3) { animation-delay: .3s; }
+@keyframes iaPoint { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.ia-form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.ia-form textarea { resize: none; min-height: 40px; max-height: 160px; }
+.ia-note { margin-top: 10px; font-size: 12px; color: var(--text3); line-height: 1.5; }
+@media (max-width: 700px) { .ia-msg { max-width: 100%; } .ia-card { height: calc(100vh - 150px); } }
+
+/* Notes → IA dans l'import */
+.imp-ou { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: var(--text3); font-size: 12px; }
+.imp-ou::before, .imp-ou::after { content: ""; flex: 1; border-top: 1px solid var(--border2); }
+.imp-notes-pied { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+
+/* Vocaux */
+.vocal-barre { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.vocal-barre .td-muted { font-size: 12px; }
+.vocal-btn { cursor: pointer; white-space: nowrap; }
+.vocal-btn.vocal-rec { background: var(--red); border-color: var(--red); color: #fff; animation: vocalPulse 1.4s infinite; }
+.vocal-btn.vocal-envoi { pointer-events: none; opacity: .75; }
+@keyframes vocalPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(195,22,28,.45); } 50% { box-shadow: 0 0 0 6px rgba(195,22,28,0); } }

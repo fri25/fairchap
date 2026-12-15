@@ -381,6 +381,7 @@ const pageTitles = {
   statistiques: 'Statistiques',
   clients: 'Clients',
   rapport: 'Rapports PDF',
+  assistant: 'Assistant IA',
   parametres: 'Paramètres'
 };
 const pageCTA = {
@@ -391,10 +392,11 @@ const pageCTA = {
   statistiques: { label: null },
   clients:      { label: null },
   rapport:      { label: null },
+  assistant:    { label: null },
   parametres:   { label: null }
 };
 // Vues réservées à l'administrateur (le RLS protège aussi les données côté base)
-const ADMIN_VIEWS = ['statistiques', 'clients', 'rapport', 'parametres'];
+const ADMIN_VIEWS = ['statistiques', 'clients', 'rapport', 'assistant', 'parametres'];
 
 function navigate(v) {
   if (ADMIN_VIEWS.includes(v) && !isAdmin) v = 'dashboard';
@@ -421,6 +423,7 @@ function navigate(v) {
   if (v === 'statistiques') { initStatSelectors(); loadStats(); }
   if (v === 'clients')      loadClients();
   if (v === 'rapport')      initRapportSelectors();
+  if (v === 'assistant')    initAssistant();
   if (v === 'parametres')   initParamView();
 }
 

@@ -131,6 +131,20 @@ function exportClientsCSV() {
   URL.revokeObjectURL(a.href);
 }
 
+// Courses d'un client, avec la même clé que clients_stats :
+// le téléphone, sinon le nom (seulement les courses sans téléphone,
+// celles qui en ont un appartiennent au client de ce téléphone).
+function requeteCommandesClient(c, colonnes) {
+  const q = sb.from('commandes').select(colonnes);
+  return c.telephone
+    ? q.eq('telephone_client', c.telephone)
+    : q.ilike('nom_client', (c.nom || '').replace(/[\\%_]/g, m => '\\' + m)).is('telephone_client', null);
+}
+
+function libelleClient(c) {
+  return (c.nom || 'Client sans nom') + (c.telephone ? ' · ' + c.telephone : '');
+}
+
 // ── Fiche client : historique de ses courses ──
 let currentClient = null;
 async function openClient(i) {
@@ -148,13 +162,9 @@ async function openClient(i) {
   tbody.innerHTML = `<tr><td colspan="4" class="td-muted">Chargement…</td></tr>`;
   openModal('m-client');
 
-  const query = () => {
-    const q = sb.from('commandes').select('id, date_course, adresse_depart, adresse_arrivee, prix_total, statut');
-    return (c.telephone ? q.eq('telephone_client', c.telephone)
-                        : q.ilike('nom_client', (c.nom || '').replace(/[\\%_]/g, m => '\\' + m)))
-      .order('date_course', { ascending: false }).order('id');
-  };
-  const { data, error } = await fetchAll(query);
+  const { data, error } = await fetchAll(() =>
+    requeteCommandesClient(c, 'id, date_course, adresse_depart, adresse_arrivee, prix_total, statut')
+      .order('date_course', { ascending: false }).order('id'));
   if (currentClient !== c) return;
   if (error) { tbody.innerHTML = `<tr><td colspan="4" class="td-muted">Erreur : ${esc(error.message)}</td></tr>`; return; }
   tbody.innerHTML = data.map(x => `
@@ -164,6 +174,12 @@ async function openClient(i) {
       <td class="td-mono">${fmtFCFA(x.prix_total)}</td>
       <td>${statutBadge(x.statut)}</td>
     </tr>`).join('') || `<tr><td colspan="4" class="td-muted">Aucune course</td></tr>`;
+}
+
+function rapportPourClient() {
+  if (!currentClient) return;
+  closeModal('m-client');
+  ouvrirRapportClient(currentClient);
 }
 
 function newCommandeForClient() {

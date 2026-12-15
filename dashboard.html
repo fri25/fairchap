@@ -58,6 +58,9 @@
       <div class="nav-item admin-only" data-view="rapport">
         <i class="fa-solid fa-file-pdf"></i> Rapports PDF
       </div>
+      <div class="nav-item admin-only" data-view="assistant">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Assistant IA
+      </div>
 
       <div class="nav-divider admin-only"></div>
       <div class="sb-section-title admin-only">Configuration</div>
@@ -317,6 +320,12 @@
             </div>
           </div>
 
+          <!-- Débrief vocal → IA → import -->
+          <button class="btn-smart-filter" onclick="debriefVocal()" title="Dicter le débrief des courses : l'IA prépare les lignes à importer">
+            <i class="fa-solid fa-microphone"></i>
+            <span>Débrief vocal</span>
+          </button>
+
           <!-- Import CSV -->
           <button class="btn-smart-filter" onclick="openImport()" title="Ajouter plusieurs courses depuis un fichier CSV">
             <i class="fa-solid fa-file-import"></i>
@@ -447,8 +456,11 @@
           <div>
             <div class="sc"><div class="sc-head"><span class="sc-title"><i class="fa-solid fa-sliders" style="color:var(--blue);margin-right:8px"></i>Configuration</span></div>
               <div style="padding:20px;display:flex;flex-direction:column;gap:14px">
-                <div class="fg"><label class="flabel">Type de rapport</label><div class="tabbar"><button class="tabbtn active" data-rpt-type="mois" onclick="toggleRptType('mois')">Mensuel</button><button class="tabbtn" data-rpt-type="annee" onclick="toggleRptType('annee')">Annuel</button></div></div>
-                <div class="fg"><label class="flabel">Période</label><div style="display:flex;gap:8px"><select class="fselect" id="rpt-mois" style="flex:1"></select><select class="fselect" id="rpt-annee" style="width:100px"></select></div></div>
+                <div class="fg"><label class="flabel">Type de rapport</label><div class="tabbar"><button class="tabbtn active" data-rpt-type="mois" onclick="toggleRptType('mois')">Mensuel</button><button class="tabbtn" data-rpt-type="annee" onclick="toggleRptType('annee')">Annuel</button><button class="tabbtn" data-rpt-type="perso" onclick="toggleRptType('perso')">Personnalisée</button><button class="tabbtn" data-rpt-type="client" onclick="toggleRptType('client')">Par client</button></div></div>
+                <div class="fg" id="rpt-client-wrap" hidden><label class="flabel" for="rpt-client">Client</label><input class="finput" id="rpt-client" list="rpt-dl-clients" placeholder="Nom ou téléphone…" autocomplete="off"><datalist id="rpt-dl-clients"></datalist></div>
+                <div class="fg" id="rpt-portee-wrap" hidden><label class="flabel">Portée</label><select class="fselect" id="rpt-portee"><option value="tout">Tout l'historique</option><option value="annee">Une année</option><option value="mois">Un mois</option><option value="perso">Période personnalisée</option></select></div>
+                <div class="fg" id="rpt-periode-wrap"><label class="flabel">Période</label><div style="display:flex;gap:8px"><select class="fselect" id="rpt-mois" style="flex:1"></select><select class="fselect" id="rpt-annee" style="width:100px"></select></div></div>
+                <div class="fg" id="rpt-dates-wrap" hidden><label class="flabel">Du … au</label><div style="display:flex;gap:8px"><input type="text" class="finput finput-date" id="rpt-du" placeholder="Date de début" readonly><input type="text" class="finput finput-date" id="rpt-au" placeholder="Date de fin" readonly></div></div>
                 <div class="fg">
                   <label class="flabel">Sections à inclure</label>
                   <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px" id="rpt-sections">
@@ -459,9 +471,19 @@
                     <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-s-commandes" style="accent-color:var(--blue)"> Détail courses</label>
                     <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-s-observations" checked style="accent-color:var(--blue)"> Observations</label>
                   </div>
+                  <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px" id="rpt-sections-client" hidden>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-c-resume" checked style="accent-color:var(--blue)"> Résumé</label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-c-impayes" checked style="accent-color:var(--blue)"> Courses à régler</label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-c-services" checked style="accent-color:var(--blue)"> Répartition par service</label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-c-commandes" checked style="accent-color:var(--blue)"> Détail des courses</label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="rpt-c-observations" style="accent-color:var(--blue)"> Observations</label>
+                  </div>
                 </div>
                 <div class="fg"><label class="flabel">Note de conclusion (optionnel)</label><textarea class="ftextarea" id="rpt-note"></textarea></div>
-                <button class="header-btn btn-primary" style="width:100%;justify-content:center" onclick="genererRapportPDF()"><i class="fa-solid fa-file-pdf"></i> Générer le rapport PDF</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="header-btn btn-primary" style="flex:1;justify-content:center" id="rpt-dl-btn" onclick="telechargerRapportPDF()"><i class="fa-solid fa-download"></i> Télécharger le PDF</button>
+                  <button class="header-btn btn-ghost" style="flex:1;justify-content:center" onclick="genererRapportPDF()"><i class="fa-solid fa-print"></i> Imprimer / aperçu</button>
+                </div>
               </div>
             </div>
           </div>
@@ -469,6 +491,33 @@
             <div class="sc"><div class="sc-head"><span class="sc-title"><i class="fa-solid fa-eye" style="color:var(--blue);margin-right:8px"></i>Aperçu</span></div><div style="padding:20px" id="rpt-preview"></div></div>
           </div>
         </div>
+      </div>
+
+      <div class="view" id="view-assistant">
+        <div class="sc ia-card">
+          <div class="sc-head ia-head">
+            <span class="sc-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--blue);margin-right:8px"></i>Assistant</span>
+            <div class="sc-actions ia-actions">
+              <label class="td-muted" for="ia-periode">Période étudiée</label>
+              <select class="filter-select" id="ia-periode">
+                <option value="mois">Ce mois-ci</option>
+                <option value="mois_prec">Le mois dernier</option>
+                <option value="annee" selected>Cette année</option>
+                <option value="annee_prec">L'année dernière</option>
+                <option value="12mois">Les 12 derniers mois</option>
+              </select>
+              <button type="button" class="header-btn btn-primary btn-sm ia-bloque" onclick="genererRapportIA()"><i class="fa-solid fa-file-lines"></i> Rapport de la période</button>
+              <button type="button" class="header-btn btn-ghost btn-sm ia-bloque" onclick="nouvelleConversationIA()" title="Nouvelle conversation"><i class="fa-solid fa-rotate-left"></i></button>
+            </div>
+          </div>
+          <div class="ia-messages" id="ia-messages"></div>
+          <form class="ia-form" onsubmit="envoyerQuestionIA(event)">
+            <textarea class="finput" id="ia-input" rows="1" placeholder="Ex. : Combien on a encaissé en novembre ?" oninput="autoTailleIA(this)" onkeydown="onToucheIA(event)"></textarea>
+            <button type="button" class="header-btn btn-ghost vocal-btn" onclick="basculerVocal(this,'question')" title="Poser la question à voix haute"><i class="fa-solid fa-microphone"></i></button>
+            <button type="submit" class="header-btn btn-primary ia-bloque" title="Envoyer"><i class="fa-solid fa-paper-plane"></i></button>
+          </form>
+        </div>
+        <p class="ia-note">L'assistant lit les chiffres de la base (totaux, mois par mois, services, livreurs, impayés). Il peut se tromper : vérifiez les chiffres importants dans Statistiques ou Impayés. Les noms des clients sont remplacés par des codes avant l'envoi à l'IA.</p>
       </div>
 
       <div class="view" id="view-parametres">
@@ -518,7 +567,7 @@
 
 <div class="moverlay" id="m-service" role="dialog" aria-modal="true"><div class="modal" style="max-width:420px"><div class="mhead"><h3 id="m-service-titre">Nouveau service</h3><button class="mclose" onclick="closeModal('m-service')"><i class="fa-solid fa-xmark"></i></button></div><div class="mbody"><input type="hidden" id="sv-edit-id"><div class="fg"><label class="flabel">Nom *</label><input class="finput" id="sv-nom" autocomplete="off"></div><div class="fg"><label class="flabel">Description</label><input class="finput" id="sv-desc" autocomplete="off"></div><div class="fg"><label class="flabel">Prix (FCFA)</label><input type="number" class="finput" id="sv-prix" min="0"></div><div style="border-top:1px solid var(--border2);margin:14px 0;padding-top:14px"><div class="frow"><div class="fg"><label class="flabel">% Livreur <span class="td-muted" style="text-transform:none;letter-spacing:0">(vide = % globaux)</span></label><input type="number" class="finput" id="sv-pct-l" min="0" max="100"></div><div class="fg"><label class="flabel">% Carburant</label><input type="number" class="finput" id="sv-pct-c" min="0" max="100"></div><div class="fg"><label class="flabel">% Entreprise</label><input type="number" class="finput" id="sv-pct-e" min="0" max="100"></div></div></div><div class="fg"><label class="flabel">Statut</label><select class="fselect" id="sv-actif"><option value="true" data-icon="fa-circle-check" data-color="#0db87a">Actif</option><option value="false" data-icon="fa-circle-pause" data-color="#94a3b8">Inactif</option></select></div></div><div class="mfoot"><button class="header-btn btn-ghost" onclick="closeModal('m-service')">Annuler</button><div id="sv-del-wrap" style="display:none;margin-right:auto"><button class="header-btn btn-danger btn-sm" onclick="deleteService()"><i class="fa-solid fa-trash"></i></button></div><button class="header-btn btn-primary" onclick="saveService()"><i class="fa-solid fa-check"></i> Enregistrer</button></div></div></div>
 
-<div class="moverlay" id="m-client" role="dialog" aria-modal="true"><div class="modal" style="max-width:640px"><div class="mhead"><div><h3 id="mc-nom">Client</h3><div id="mc-sub" style="font-size:12px;margin-top:4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div></div><button class="mclose" onclick="closeModal('m-client')"><i class="fa-solid fa-xmark"></i></button></div><div class="mbody"><div class="mc-kpis" id="mc-kpis"></div><div class="flabel" style="margin:16px 0 8px">Historique des courses</div><div class="table-wrap" style="max-height:320px;overflow-y:auto"><table><thead><tr><th>Date</th><th>Trajet</th><th>Montant</th><th>Statut</th></tr></thead><tbody id="mc-tbody"></tbody></table></div></div><div class="mfoot"><button class="header-btn btn-ghost" onclick="closeModal('m-client')">Fermer</button><button class="header-btn btn-primary" onclick="newCommandeForClient()"><i class="fa-solid fa-plus"></i> Nouvelle course pour ce client</button></div></div></div>
+<div class="moverlay" id="m-client" role="dialog" aria-modal="true"><div class="modal" style="max-width:640px"><div class="mhead"><div><h3 id="mc-nom">Client</h3><div id="mc-sub" style="font-size:12px;margin-top:4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div></div><button class="mclose" onclick="closeModal('m-client')"><i class="fa-solid fa-xmark"></i></button></div><div class="mbody"><div class="mc-kpis" id="mc-kpis"></div><div class="flabel" style="margin:16px 0 8px">Historique des courses</div><div class="table-wrap" style="max-height:320px;overflow-y:auto"><table><thead><tr><th>Date</th><th>Trajet</th><th>Montant</th><th>Statut</th></tr></thead><tbody id="mc-tbody"></tbody></table></div></div><div class="mfoot"><button class="header-btn btn-ghost" onclick="closeModal('m-client')" style="margin-right:auto">Fermer</button><button class="header-btn btn-ghost" onclick="rapportPourClient()"><i class="fa-solid fa-file-pdf"></i> Rapport PDF</button><button class="header-btn btn-primary" onclick="newCommandeForClient()"><i class="fa-solid fa-plus"></i> Nouvelle course pour ce client</button></div></div></div>
 
 <div class="moverlay" id="m-import" role="dialog" aria-modal="true"><div class="modal"><div class="mhead"><div><h3>Importer des courses</h3><div style="font-size:12px;color:var(--text3);margin-top:2px" id="imp-fichier"></div></div><button class="mclose" onclick="closeModal('m-import')"><i class="fa-solid fa-xmark"></i></button></div>
 <div class="mbody" id="imp-step-choix">
@@ -532,12 +581,26 @@
     <span><strong>Choisir un fichier CSV</strong> ou le glisser ici</span>
     <input type="file" id="imp-file" accept=".csv,.txt,text/csv" hidden onchange="lireFichierImport(this.files[0])">
   </label>
+  <div class="imp-ou"><span>ou</span></div>
+  <div class="fg">
+    <label class="flabel" for="imp-notes"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--blue)"></i> Collez vos notes ou dictez le débrief (message WhatsApp, liste écrite, vocal…)</label>
+    <div class="vocal-barre">
+      <button type="button" class="header-btn btn-ghost btn-sm vocal-btn" id="imp-vocal-btn" onclick="basculerVocal(this,'notes')"><i class="fa-solid fa-microphone"></i> Dicter</button>
+      <label class="header-btn btn-ghost btn-sm vocal-btn" title="Vocal WhatsApp enregistré (.opus), .m4a, .mp3…"><i class="fa-solid fa-file-audio"></i> Fichier audio<input type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.aac,.wav" hidden onchange="importerVocal(this,'notes')"></label>
+      <span class="td-muted">Dites pour chaque course : client, départ → arrivée, montant, payé ou non, livreur.</span>
+    </div>
+    <textarea class="ftextarea" id="imp-notes" rows="5" placeholder="Ex. : Hier : Awa Palmier → Angré 1500 payé cash, Moussa. Bob Riviera → Plateau 2000 pas encore payé, Ali."></textarea>
+    <div class="imp-notes-pied">
+      <span class="td-muted" style="font-size:12px">L'IA prépare l'aperçu ; rien n'est enregistré avant votre validation. Le texte collé et les vocaux sont envoyés à un service d'IA externe.</span>
+      <button type="button" class="header-btn btn-primary btn-sm" id="imp-notes-btn" onclick="preparerNotesIA()"><i class="fa-solid fa-wand-magic-sparkles"></i> Préparer avec l'IA</button>
+    </div>
+  </div>
   <p class="imp-aide">Obligatoires : date, départ, arrivée, montant, livreur. Service vide = service par défaut. Payé / Non payé : « Payé », « Non payé » (vide = non payé). Mode : « Espèces », « Mobile money perso », « MoMo Pay ». Plusieurs livreurs : séparez-les par une virgule. Les courses importées sont enregistrées comme <strong>livrées</strong> ; une course déjà enregistrée (même client, même date, même montant) est ignorée.</p>
 </div>
 <div class="mbody" id="imp-step-apercu" hidden>
   <div class="imp-resume" id="imp-resume"></div>
   <p class="imp-aide" style="margin:0 0 10px">Corrigez directement dans le tableau : les lignes en rouge ne seront pas importées tant qu'elles ont une erreur. Décochez une ligne pour l'exclure.</p>
-  <div class="table-wrap imp-table-wrap"><table class="imp-table"><thead id="imp-thead"></thead><tbody id="imp-tbody"></tbody></table></div>
+  <div class="table-wrap imp-table-wrap"><table class="imp-table"><thead id="import-thead"></thead><tbody id="import-tbody"></tbody></table></div>
   <datalist id="imp-dl-services"></datalist><datalist id="imp-dl-livreurs"></datalist>
   <datalist id="imp-dl-paiement"><option value="Payé"><option value="Non payé"></datalist>
   <datalist id="imp-dl-mode"><option value="Espèces"><option value="Mobile money perso"><option value="MoMo Pay"></datalist>
@@ -553,6 +616,8 @@
 <script src="assets/js/dashboard/commandes.js"></script>
 <script src="assets/js/dashboard/impayes.js"></script>
 <script src="assets/js/dashboard/import.js"></script>
+<script src="assets/js/dashboard/assistant.js"></script>
+<script src="assets/js/dashboard/vocal.js"></script>
 <script src="assets/js/dashboard/depenses.js"></script>
 <script src="assets/js/dashboard/statistiques.js"></script>
 <script src="assets/js/dashboard/clients.js"></script>

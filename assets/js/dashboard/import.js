@@ -55,6 +55,7 @@ function openImport() {
   impRows = [];
   impFichier = '';
   document.getElementById('imp-file').value = '';
+  document.getElementById('imp-notes').value = '';
   showImportStep('choix');
   openModal('m-import');
 }
@@ -100,10 +101,19 @@ async function lireFichierImport(file) {
   const corps = lignes.slice(1);
   if (corps.length > IMP_MAX) { toast(`Maximum ${IMP_MAX} courses par fichier (${corps.length} trouvées)`, 'error'); return; }
 
-  impFichier = file.name;
-  impRows = corps.map(cells => {
-    const raw = Object.fromEntries(IMP_COLS.map(c => [c.k, '']));
-    map.forEach((k, i) => { if (k) raw[k] = String(cells[i] ?? '').trim(); });
+  await chargerLignesImport(corps.map(cells => {
+    const raw = {};
+    map.forEach((k, i) => { if (k) raw[k] = String(cells[i] ?? ''); });
+    return raw;
+  }), file.name);
+}
+
+// Charge des lignes brutes ({ date, client, montant… }) dans l'aperçu :
+// depuis un fichier CSV ou depuis les notes transformées par l'IA
+async function chargerLignesImport(lignes, source) {
+  impFichier = source;
+  impRows = lignes.map(l => {
+    const raw = Object.fromEntries(IMP_COLS.map(c => [c.k, String(l[c.k] ?? '').trim()]));
     return { raw, exclu: IMP_EXEMPLE.test(raw.client) };
   });
   impRows.forEach(validerLigneImport);
@@ -111,6 +121,29 @@ async function lireFichierImport(file) {
   showImportStep('apercu');
   renderImport();
   await verifierDoublonsBase();
+}
+
+// ── Notes (WhatsApp, liste écrite…) → courses, par l'assistant IA ──
+async function preparerNotesIA() {
+  const zone = document.getElementById('imp-notes');
+  const notes = zone.value.trim();
+  if (!notes) { toast('Collez d\'abord vos notes', 'error'); zone.focus(); return; }
+  const btn = document.getElementById('imp-notes-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> L\'IA prépare les courses…';
+  try {
+    const r = await appelerAssistant({ mode: 'notes', notes });
+    if (!r.courses?.length) {
+      toast('L\'IA n\'a trouvé aucune course dans ces notes' + (r.remarques ? ' : ' + r.remarques : ''), 'error');
+    } else {
+      await chargerLignesImport(r.courses, `Notes préparées par l'IA (${r.fournisseur}) — vérifiez chaque ligne`);
+      if (r.remarques) toast('IA : ' + r.remarques);
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Préparer avec l\'IA';
 }
 
 // ══════════════════════════════════════
@@ -310,8 +343,8 @@ function renderImport() {
   btn.innerHTML = `<i class="fa-solid fa-file-import"></i> Importer ${ok} course${ok > 1 ? 's' : ''}`;
 
   const head = `<tr><th></th><th>#</th><th>État</th>${IMP_COLS.map(c => `<th>${esc(c.titre)}</th>`).join('')}</tr>`;
-  document.getElementById('imp-thead').innerHTML = head;
-  document.getElementById('imp-tbody').innerHTML = impRows.map((row, i) => {
+  document.getElementById('import-thead').innerHTML = head;
+  document.getElementById('import-tbody').innerHTML = impRows.map((row, i) => {
     let etat;
     if (row.exclu)              etat = `<span class="imp-etat off">Exclue</span>`;
     else if (!impValide(row))   etat = `<span class="imp-etat err">${esc(Object.values(row.errors).join(' · '))}</span>`;
@@ -371,4 +404,4 @@ async function lancerImport() {
   refreshCurrentView();
 }
 
-document.getElementById('imp-tbody').addEventListener('change', onImportCellChange);
+document.getElementById('import-tbody').addEventListener('change', onImportCellChange);
