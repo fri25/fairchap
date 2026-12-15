@@ -1,0 +1,203 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --blue:    #2021a0;
+  --blue-d:  #18187a;
+  --red:     #b4141a;
+  --ink:     #15151c;
+  --muted:   #5f5f6e;
+  --line:    #d9d9d3;
+  --white:   #ffffff;
+  --font:    'IBM Plex Sans', system-ui, sans-serif;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  background: var(--white);
+  color: var(--ink);
+}
+
+.wrapper {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── PANNEAU MARQUE ── */
+.brand-panel {
+  flex: 1.15 1 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--blue);
+  color: var(--white);
+  padding: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 36px;
+}
+.brand-curves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--white);
+}
+.brand-logo {
+  position: relative;
+  height: 56px;
+  width: auto;
+  align-self: flex-start;
+}
+.brand-line {
+  position: relative;
+  max-width: 440px;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+/* ── FORMULAIRE ── */
+.form-panel {
+  flex: 1 1 0;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+}
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 32px 0;
+}
+.mobile-logo { display: none; height: 30px; width: auto; margin-bottom: 40px; }
+
+.card-title {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.card-sub {
+  margin-top: 6px;
+  color: var(--muted);
+  margin-bottom: 32px;
+}
+
+.form-group { margin-bottom: 18px; }
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.form-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+  -webkit-appearance: none;
+}
+.form-input::placeholder { color: #8a8a96; }
+.form-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(32, 33, 160, .12);
+}
+.form-input.error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(180, 20, 26, .1);
+}
+
+.toggle-pw {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--blue);
+  cursor: pointer;
+}
+.toggle-pw:hover { text-decoration: underline; }
+
+.error-msg {
+  display: none;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--red);
+}
+.error-msg.show { display: block; }
+
+.alert {
+  display: none;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  border: 1px solid rgba(180, 20, 26, .25);
+  border-radius: 6px;
+  background: #fbf1f1;
+  color: var(--red);
+  font-size: 13px;
+}
+.alert.show { display: block; }
+
+.btn-login {
+  width: 100%;
+  height: 44px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--blue);
+  color: var(--white);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s;
+}
+.btn-login:hover { background: var(--blue-d); }
+.btn-login:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.btn-login:disabled { opacity: .6; cursor: not-allowed; }
+
+.spinner {
+  display: none;
+  width: 18px; height: 18px;
+  margin: 0 auto;
+  border: 2px solid rgba(255, 255, 255, .35);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-login.loading .btn-text { display: none; }
+.btn-login.loading .spinner { display: block; }
+
+.access-note {
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.footer-note {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 860px) {
+  .brand-panel { display: none; }
+  .form-panel  { padding: 32px 20px; }
+  .login-card  { margin: 0 auto auto; }
+  .mobile-logo { display: block; }
+}
